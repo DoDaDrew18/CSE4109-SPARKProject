@@ -153,8 +153,10 @@ let geometry = null, outlines = null, layers = {}, findings = {}, workerNames = 
 
 // ── map ──
 const map = L.map("map", { zoomControl: true }).setView([38.6, -90.2], 8);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-  attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: "abcd", maxZoom: 18,
+// Same basemap as src/spatial/map.py. CARTO's free tiles now need an API key and
+// render "API KEY REQUIRED" on every tile.
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+  attribution: "Tiles &copy; Esri", maxZoom: 16,
 }).addTo(map);
 const drawn = new L.FeatureGroup().addTo(map);
 const countyLayer = L.geoJSON(null, { style: countyStyle, onEachFeature: (f, l) => l.bindTooltip(() => tooltip(f)) }).addTo(map);
