@@ -198,10 +198,16 @@ def air(store: SnapshotStore, end: date | None = None, root: Path = AQ_CACHE,
         lo, hi = date(year, 1, 1), min(date(year, 12, 31), end)
         backoff = 60
         while True:
-            resp = get(AQ_API, params={"latitude": f"{row.lat:.4f}", "longitude": f"{row.lon:.4f}",
-                                       "hourly": ",".join(HOURLY), "start_date": lo.isoformat(),
-                                       "end_date": hi.isoformat(), "timezone": "auto"},
-                       timeout=90, headers=_UA)
+            try:
+                resp = get(AQ_API, params={"latitude": f"{row.lat:.4f}", "longitude": f"{row.lon:.4f}",
+                                           "hourly": ",".join(HOURLY), "start_date": lo.isoformat(),
+                                           "end_date": hi.isoformat(), "timezone": "auto"},
+                           timeout=90, headers=_UA)
+            except (requests.Timeout, requests.ConnectionError) as exc:
+                log.warning("HSA %s %d: %s; retrying in %ds", row.hsa, year, type(exc).__name__, backoff)
+                wait(backoff)
+                backoff = min(backoff * 2, 3600)
+                continue
             if resp.status_code != 429:
                 break
             log.warning("429 from Open-Meteo (%s); sleeping %ds", resp.text[:80], backoff)

@@ -109,6 +109,7 @@ def fetch(start: int = FIRST_ARCHIVED_EPIWEEK, end: int = LAST_DELPHI_EPIWEEK,
             if not cache_path(s, w, root).exists()]
     log.info("%d requests to make (pause %.0fs)", len(todo), pause)
     for n, (signal, week) in enumerate(todo, 1):
+        backoff = 60
         while True:
             try:
                 frame = fetch_one(signal, week, get)
@@ -116,6 +117,12 @@ def fetch(start: int = FIRST_ARCHIVED_EPIWEEK, end: int = LAST_DELPHI_EPIWEEK,
             except RateLimited as exc:
                 log.warning("%s; sleeping", exc)
                 wait(exc.retry_after + 5)
+            except (requests.Timeout, requests.ConnectionError) as exc:
+                # Wi-Fi drops and sleep/wake show up as DNS or connection errors;
+                # wait and retry rather than lose an overnight run.
+                log.warning("%s as_of %s: %s; retrying in %ds", signal, week, type(exc).__name__, backoff)
+                wait(backoff)
+                backoff = min(backoff * 2, 1800)
         path = cache_path(signal, week, root)
         path.parent.mkdir(parents=True, exist_ok=True)
         frame.to_parquet(path, index=False)
