@@ -1,0 +1,57 @@
+article_id,labeler,relevant,fips,illness,concern,event_week,quote,notes,is_example,labeled_at,seconds
+06616f835d8e,human_c,y,29510,covid|flu,2,2026-01-31,"ST. LOUIS – Health experts are sending out warnings as flu cases explode across the Midwest—hospitals and urgent cares are filling up, and doctors say the virus is spreading fast. Meanwhile, COVID-19 numbers continue to decline. Many are asking what is behind the surge and what can be done to stay healthy.",,,2026-12-01T19:43:12+00:00,774
+09801ed52a93,human_c,y,29095,flu,2,2026-01-10,The Centers for Disease Control and Prevention now rates Kansas City’s flu activity as “very high” - its most severe warning level. Missouri’s status jumped from “low” on the CDC’s Influenza-Like Illness Activity Map.,Its very alarming,,2026-12-01T19:28:11+00:00,213
+0a910c818d37,human_c,n,,none,0,,,,,2026-12-01T19:30:11+00:00,104
+0b0684f1ab2c,human_c,n,,none,0,,,,,2026-12-01T20:50:01+00:00,114
+19d967af59df,human_c,y,18097,covid,1,2025-12-27,"Curt Brantingham, spokesperson for the Marion County Public Health Department, said that COVID-19 levels are rising here but are not as high as other times of year.
+
+Indiana has at least 15 active sites that analyze samples from people washing their hands, doing laundry and using the bathroom. The wastewater testing can show a virus’s spread before people experience symptoms or hospitalization — indicating a higher risk of infection in the community.",,,2026-12-01T20:13:52+00:00,107
+1f225a4c5f0f,human_c,y,29095,flu,2,2026-01-10,"KANSAS CITY, Mo. (KCTV) - A spike in flu cases across Kansas City is forcing hospitals to delay non-emergency surgeries and implement new safety measures as the healthcare system struggles with overcrowding and staff shortages",Influenza = flu?,,2026-12-01T21:20:13+00:00,119
+217d1faf5fca,human_c,n,other,covid|flu|respiratory_general|rsv,0,,"LOUISVILLE, Ky. (WAVE) - Louisville doctors are warning of an unusual spike in respiratory illnesses and novovirus, known by many as the stomach bug.
+
+Flu, COVID-19, RSV and the novovirus make up what Dr. Mark Burns with the University of Louisville (UofL) called a ‘quademic’. He said they are expecting more cases to come up in the next few weeks, which is why he wants people to take safety measures sooner rather than later.",cool term for quademic,,2026-12-01T20:46:38+00:00,41
+269387e9e615,human_c,n,,none,0,,,,,2026-12-01T20:22:49+00:00,177
+313a465fcbe3,human_c,n,other,flu,0,,"LOUISVILLE, Ky. — If you’ve been feeling run down and then suddenly much worse, doctors say you may be dealing with this year’s flu strain.",not part of study counties,,2026-12-01T20:39:28+00:00,55
+35106334e9cf,human_c,n,,none,0,,,,,2026-12-01T19:53:08+00:00,126
+3bc0b2ef24f8,human_c,y,17031,flu|rsv,3,2025-02-08,"MARYVILLE, Ill. – Anderson Hospital in Maryville, Ill., has implemented even more visitor restrictions after the hospital reached peak census, meaning it has run out of beds for patients with flu and respiratory symptoms.","Maryville, Ill but can be considered part of cook's county",,2026-12-01T20:24:32+00:00,22
+3c55f3dbef15,human_c,y,29189,covid|flu|rsv,1,2024-11-09,St. Louis County officials are encouraging residents to get vaccinated against the flu before Thanksgiving.,,,2026-12-01T20:44:06+00:00,61
+428dd2b0a8c3,human_c,y,29510,covid|flu|rsv,2,2026-01-10,"ST. LOUIS, Mo. (First Alert 4) - Health officials are warning about a rise in respiratory viruses both nationally and across our region.",Scary rise in that time of year,,2026-12-01T20:11:57+00:00,88
+48adc7162980,human_c,y,18097,covid|flu|rsv,2,2025-12-27,"The Marion County Public Health Department said Thursday that more people are showing up at hospital emergency rooms with flu-like illnesses, with the highest activity among infants and children in the 0-17 age group. RSV activity is highest in the 0-4 age group.",Young people are vulnerable here,,2026-12-01T20:03:55+00:00,133
+51312ef42ee1,human_c,y,17031,covid|flu|rsv,2,2026-01-03,"COVID-19 and RSV are relatively low in Chicago and Cook County, but it's the flu that's prompting health officials to sound the alarm.",Chicago included,,2026-12-01T21:22:36+00:00,132
+521f880ca858,human_c,n,,none,0,,,,,2026-12-01T19:24:38+00:00,115
+5755343d7c56,human_c,y,17031,flu,2,2026-01-10,"The positivity rate of people testing for influenza is just over 24 percent, with emergency room visits spiking to “very high” levels, according to the latest data Saturday from the Chicago Department of Public Health.",,,2026-12-01T21:24:10+00:00,94
+5aedf4609aa2,human_c,n,,none,0,,,,,2026-12-01T20:38:32+00:00,355
+66011c0dfe40,human_c,y,17031,flu,2,2025-02-08,"CHICAGO (WLS) -- The Centers for Disease Control and Prevention lists Illinois in the high category for flu cases, and across the Chicago area, emergency department visits, hospital admissions, and ICU admissions for the flu are currently higher than the peak of last season.",,,2026-12-01T20:51:01+00:00,52
+665ef9ee9b8f,human_c,y,47157,flu,0,2026-01-17,"KNOXVILLE, Tenn. (WVLT) - The Tennessee Department of Health said in its weekly flu report that illness is trending downwards. Despite this, the CDC still lists Tennessee as being one of the worst in the state when it comes to flu activity.","its in KNOXVILLE, Tenn. not shelby county",,2026-12-01T20:28:02+00:00,100
+6ad06e714e16,human_c,y,29095,flu,1,2026-01-03,"Flu activity is increasing in the United States, and the Kansas City region is no exception.
+
+According to the Missouri Department of Health and Senior Services, the rate of positive flu cases shot up 16% in the week ending Dec. 20, the latest data available, and 6% of emergency room visits that week were due to the flu.",Last label for me today,,2026-12-01T21:34:36+00:00,110
+6cb28717bb1c,human_c,n,,none,0,,,,,2026-12-01T21:40:33+00:00,38
+6e491e08d81d,human_c,y,47157,covid|flu|rsv,1,2026-09-12,"MEMPHIS, Tenn. - Labor Day may mark the unofficial end of summer, but respiratory viruses are already making the rounds as doctors look ahead to the fall and winter virus season.",This is accurate label,,2026-12-01T20:26:22+00:00,110
+78eb257a74a3,human_c,n,,none,0,,,,,2026-12-01T21:38:00+00:00,203
+8449282730f7,human_c,n,,none,0,,,,,2026-12-01T19:22:43+00:00,708
+873bbcec687c,human_c,y,29510,rsv,1,2025-01-11,ST. LOUIS—Respiratory syncytial virus or RSV is among doctor’s most feared respiratory diseases and local doctors say it’s about to hit its seasonal peak in the St. Louis area.,it ranges back in 2023,,2026-12-01T21:39:55+00:00,116
+89654fe9d529,human_c,n,,none,0,,,,,2026-12-01T19:55:27+00:00,139
+9306bdd6e7b2,human_c,n,,none,0,,,,,2026-12-01T21:27:51+00:00,196
+942237f5aec9,human_c,y,29510,flu,1,2026-09-12,"ST. LOUIS, Mo. (First Alert 4) - St. Louis researchers played a vital role in clinical trials for a newly approved tool designed to protect families ahead of the winter flu season.",I didn't know winter flu is a thing,,2026-12-01T20:43:05+00:00,218
+a22acd7e60ea,human_c,y,29095,flu|respiratory_general|rsv,1,2026-01-10,"If you’ve been sick with a nasty respiratory virus in the past few weeks, or know someone who is, you’re not alone. In the last week of 2025, Kansas City saw its fourth-highest weekly total influenza cases in the past 15 years. According to the Centers for Disease Control and Prevention, this surge has not yet reached its peak and will continue for a few more weeks.","Influenza, but ok still relevant as long there is flu and RV",,2026-12-01T20:19:52+00:00,269
+a96f98291974,human_c,n,,none,0,,,,,2026-12-01T20:15:23+00:00,90
+b476be3d7d7b,human_c,n,other,covid|flu,0,,"“We look at data like this to see what additional resources we might need to bring in,” such as extra nurses or isolation beds, said Dr. Aaron Glatt, chief of infectious diseases at Mount Sinai South Nassau in New York. “It gives us a certain sense of what will happen.”",,,2026-12-01T20:10:29+00:00,394
+b5d7edca716a,human_c,n,,none,0,,,,,2026-12-01T21:43:01+00:00,15
+bc79f9178157,human_c,y,47157,flu|respiratory_general,2,2025-02-01,"MEMPHIS, Tenn. — It’s that time of the year where a lot of people are getting sick. Some are falling ill with the flu, but there are other viruses spreading too.","Norovirius, Influenza are the diseases mentioned beside flu.",,2026-12-01T21:13:25+00:00,192
+bef9a5470193,human_c,n,,none,0,,"ST. LOUIS–Whooping cough, or pertussis, is rapidly spreading across the state. Medical professionals say the rise to pre-pandemic numbers is indicative of a national trend.",,,2026-12-01T21:18:14+00:00,288
+bfe9d7055937,human_c,n,,none,0,,,,,2026-12-01T21:44:08+00:00,67
+c38cf4a9bc16,human_c,y,29189,respiratory_general|rsv,2,,"So far this year, the St. Louis County Health Department has logged more than 200 cases of whooping cough, a bacterial infection that affects the respiratory tract.","Whooping cough is new to me, i either label it general or part of rsv",,2026-12-01T20:45:56+00:00,110
+c959afd00f87,human_c,y,47157,flu,2,2026-01-03,"MEMPHIS, Tenn. - From sore throats to body aches, many Memphians have said it feels like everyone is sick right now, and the data backs that up.",It seems hard to depict whether its high or not since I cant visualize the overall map,,2026-12-01T21:10:13+00:00,1152
+d0d0ad17c54e,human_c,y,17031,flu,1,2026-01-03,The latest data from the Centers for Disease Control and Prevention show nearly five million cases across the country.,,,2026-12-01T20:01:41+00:00,224
+d55183fed9e6,human_c,n,,none,0,,,,,2026-12-01T21:44:22+00:00,13
+d880437c14b1,human_c,y,29189,flu,2,2025-02-22,"Most of those cases have been reported in St. Louis County with 6,022 since the start of 2025. St. Charles County also reports a high count of 4,098 cases, and St. Louis City has 2,373 reported.","it also covers most of st louis city, mo",,2026-12-01T20:48:07+00:00,89
+ded691b8ea52,human_c,n,,none,0,,,,,2026-12-01T19:50:55+00:00,93
+df2011809af5,human_c,y,29095,flu,2,2026-01-03,"KANSAS CITY, Mo. (KCTV) - Flu is hitting both sides of the state line hard right now.",High but not that surge,,2026-12-01T20:29:32+00:00,90
+e76507f36951,human_c,n,,none,0,,,,,2026-12-01T19:57:57+00:00,146
+e88fc652f77b,human_c,n,,none,0,,,,,2026-12-01T21:24:35+00:00,25
+ecd207bb2552,human_c,y,29189,flu,1,2026-03-07,"It’s almost spring, but it’s still flu season, and the latest numbers out of St. Louis County show the virus isn’t slowing down.",This is a good finding,,2026-12-01T21:42:47+00:00,133
+f8f3267d6f03,human_c,n,,none,0,,,,,2026-12-01T21:31:59+00:00,241
+f978440301be,human_c,n,other,flu,0,,"LOUISVILLE, Ky. (WDRB) — Flu cases are on the rise in Louisville.",,,2026-12-01T21:32:47+00:00,48
+f9e4b3d8fdc5,human_c,n,,none,0,,,,,2026-12-01T19:49:22+00:00,370
+ff901e182b6b,human_c,y,47157,flu|respiratory_general,1,2025-02-01,"MEMPHIS, Tenn. — Several schools and school districts in West Tennessee say they are closing for the rest of the week due to widespread illness.","Flu A, sounds a bit vague but I say its relevant",,2026-12-01T20:32:37+00:00,185
