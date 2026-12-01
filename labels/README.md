@@ -52,9 +52,8 @@ labeler sees the same order.
 src.news.label_app serve --labeler human_a`) in the columns of
 `human_template.csv` plus `labeled_at` and `seconds`. One file per person, so
 two people labeling on two laptops never touch the same file: never share a
-labeler name. Each article gets one human label: the team split the queue
-instead of double-labeling (Dec 2026), so the `double` set in
-`assignments.csv` is not labeled twice and there is no human-human κ. Every reader (`src/news/schema.py` `load_human_labels`, the agreement
+labeler name. human_a and human_b both label the 30 double-labeled articles
+(the human-human κ); human_c labels only articles nobody else has. Every reader (`src/news/schema.py` `load_human_labels`, the agreement
 report, the news features) takes the union of this folder and the hand-made
 `human_labels.csv`, if one exists. Workflow: `docs/LABELING_GUIDE.md`; the app
 enforces its rules on every save (complete fields, a quote found verbatim in
