@@ -138,7 +138,9 @@
         <label class="pill"><input type="radio" name="relevant" value="y"> yes</label>
         <label class="pill"><input type="radio" name="relevant" value="n"> no</label>
         <p class="hint">Yes only if it reports <b>current</b> (≈4 weeks) respiratory illness
-          <b>activity</b> in a study county.</p>
+          <b>activity</b> in a study county. If no: activity somewhere else → county
+          <b>other</b> (or <b>unclear</b>) and tick the illness; no activity at all → leave
+          county and illness empty.</p>
       </fieldset>
       <fieldset id="fipsSet">
         <legend><span class="n">2</span>County</legend>
@@ -340,12 +342,10 @@ function readForm() {
 
 function syncRelevant() {
   const notRelevant = checked("relevant") === "n";
-  $("illnessSet").disabled = notRelevant;
   $("concernSet").disabled = notRelevant;
   $("eventSet").disabled = notRelevant;
-  if (notRelevant) {      // the guide's values for a not-relevant article
-    for (const b of document.querySelectorAll("input[name=illness]")) b.checked = false;
-    radio("concern", "0");
+  if (notRelevant) {      // the guide's values for a not-relevant article; county and
+    radio("concern", "0");  // illness stay open to say whether it reports activity elsewhere
     $("event_week").value = "";
   }
 }

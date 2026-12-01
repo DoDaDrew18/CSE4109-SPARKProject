@@ -82,7 +82,11 @@ article, decide each field exactly as a careful human labeler following this
 guide would, and answer with the JSON object only.
 
 - Use "" (empty string) for any blank field or quote.
-- `illness` is a list: [] or ["none"] when not relevant.
+- `illness` is a list. When not relevant it is ["none"] only if the article
+  reports no current respiratory illness activity anywhere (and `fips` is "");
+  if it reports activity outside the study counties (`fips` "other") or in a
+  study-area county you cannot identify (`fips` "unclear"), list those
+  illnesses and quote them in `illness_quote`.
 - Each `*_quote` must be copied verbatim from the article (title or body) and
   must support that specific field; `fips_quote` must name the place.
 - If you cannot quote support for a field, leave the field blank rather than

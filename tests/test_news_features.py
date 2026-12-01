@@ -19,14 +19,14 @@ def corpus(tmp_path):
 
     Week ending Sat 2026-01-10: a1 (Mon 01-05, concern 2), a2 (Fri 01-09, concern 3)
     Week ending Sat 2026-01-17: a3 (Sun 01-11, concern 1; describes the week before)
-    a4 is not relevant; a5 is Cook County.
+    a4 is not relevant (flu outside the study counties); a5 is Cook County.
     """
     labels = tmp_path / "human_labels.csv"
     labels.write_text(HEADER +
                       "a1,human_a,y,29189,flu,2,,q,,\n"
                       "a2,human_a,y,29189,flu|rsv,3,,q,,\n"
                       "a3,human_a,y,29189,flu,1,2026-01-10,q,,\n"
-                      "a4,human_a,n,other,none,0,,,,\n"
+                      "a4,human_a,n,other,flu,0,,,,\n"
                       "a5,human_a,y,17031,covid,2,,q,,\n"
                       "EX,human_a,y,29189,flu,3,,q,,1\n")
     manifest = tmp_path / "articles.parquet"

@@ -31,8 +31,8 @@ import pandas as pd
 from src.study import STUDY_FIPS, week_end_of
 
 __all__ = ["ILLNESSES", "FIPS_CHOICES", "LABEL_FIELDS", "HUMAN_COLUMNS",
-           "HUMAN_LABELERS", "HUMAN_LABELS", "HUMAN_DIR", "HUMAN_SOURCES",
-           "LabelFormatError", "validate_label", "human_label_files",
+           "HUMAN_LABELERS", "HUMAN_LABELS", "HUMAN_DIR", "HUMAN_SOURCES", "SCOPES",
+           "LabelFormatError", "validate_label", "label_scope", "human_label_files",
            "load_human_labels", "human_consensus"]
 
 ILLNESSES: tuple[str, ...] = ("covid", "flu", "rsv", "respiratory_general")
@@ -153,7 +153,11 @@ def validate_label(row: dict) -> tuple[dict, list[str]]:
     relevant article must name a study county and an illness, and a
     not-relevant article cannot carry concern above 0 -- otherwise the weekly
     features would count articles the labeler themselves said don't apply.
-    Fields that fail are nulled; other fields are kept.
+    A not-relevant article says which kind of "no" it is (see ``label_scope``):
+    respiratory activity outside the study counties or in an unclear one
+    (fips ``other``/``unclear`` plus the illness reported), or no respiratory
+    activity at all (blank fips, illness ``none``). It never names a study
+    county. Fields that fail are nulled; other fields are kept.
     """
     errors: list[str] = []
     clean = dict(row)
@@ -174,9 +178,39 @@ def validate_label(row: dict) -> tuple[dict, list[str]]:
     elif clean["relevant"] is False:
         if clean["concern"] not in (None, 0):
             errors.append(f"relevant=n but concern={clean['concern']}; must be 0")
-        if clean["illness"] not in (None, "none"):
-            errors.append(f"relevant=n but illness={clean['illness']!r}; must be none")
+        elsewhere = clean["fips"] in ("other", "unclear")
+        if clean["fips"] in STUDY_FIPS:
+            errors.append(f"relevant=n but fips={clean['fips']!r}; a not-relevant article uses "
+                          "'other' or 'unclear' for activity it reports, or a blank county")
+        elif elsewhere and clean["illness"] == "none":
+            errors.append(f"relevant=n with fips={clean['fips']!r} means respiratory activity "
+                          "outside the study counties; give the illness it reports, or blank "
+                          "the county if it reports no activity")
+        elif not elsewhere and clean["illness"] not in (None, "none"):
+            errors.append(f"relevant=n with illness={clean['illness']!r} needs fips 'other' or "
+                          "'unclear' (where the activity is); an article with no respiratory "
+                          "activity has illness none and a blank county")
     return clean, errors
+
+
+SCOPES: tuple[str, ...] = ("study", "elsewhere", "no_activity")
+
+
+def label_scope(relevant, fips) -> str | None:
+    """Which kind of answer a label is, from ``relevant`` and ``fips``:
+    ``study`` (relevant: activity in a study county), ``elsewhere`` (not
+    relevant, but respiratory activity outside the study counties or in an
+    unclear one) or ``no_activity`` (not relevant, no respiratory activity).
+    None when relevance is missing or the pair breaks the guide's rules."""
+    rel = _relevant(relevant, [])
+    if rel is None:
+        return None
+    if rel:
+        return "study"
+    fips = None if _blank(fips) else str(fips).strip().lower()
+    if fips in ("other", "unclear"):
+        return "elsewhere"
+    return "no_activity" if fips is None else None
 
 
 def human_label_files(sources=HUMAN_SOURCES) -> list[Path]:
@@ -245,26 +279,29 @@ def load_human_labels(path=HUMAN_SOURCES) -> pd.DataFrame:
     return out
 
 
-def human_consensus(labels: pd.DataFrame) -> pd.DataFrame:
+def human_consensus(labels: pd.DataFrame, fields=LABEL_FIELDS) -> pd.DataFrame:
     """One row per article: the human answer the LLM is scored against.
 
     Precedence: an ``adjudicated`` row wins outright. Otherwise a field takes
     the value the humans agree on, and becomes ``None`` where they disagree --
     an unresolved disagreement is not ground truth, so it is excluded from
-    scoring rather than silently resolved by picking a labeler.
+    scoring rather than silently resolved by picking a labeler. ``fields`` may
+    add derived columns already on ``labels`` (the agreement report adds
+    ``scope``).
     """
+    fields = list(fields)
     humans = labels[labels["labeler"].isin(HUMAN_LABELERS)]
     out = []
     for article_id, group in humans.groupby("article_id", sort=True):
         adj = group[group["labeler"] == "adjudicated"]
         if len(adj):
-            row = adj.iloc[0][list(LABEL_FIELDS)].to_dict()
+            row = adj.iloc[0][fields].to_dict()
         else:
             row = {}
-            for field in LABEL_FIELDS:
+            for field in fields:
                 values = {None if _blank(v) else v for v in group[field]}
                 row[field] = values.pop() if len(values) == 1 else None
         row["article_id"] = article_id
         row["n_labelers"] = int(group["labeler"].nunique())
         out.append(row)
-    return pd.DataFrame(out, columns=["article_id", *LABEL_FIELDS, "n_labelers"])
+    return pd.DataFrame(out, columns=["article_id", *fields, "n_labelers"])

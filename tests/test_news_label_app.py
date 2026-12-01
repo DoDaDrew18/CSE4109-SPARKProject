@@ -140,12 +140,25 @@ def test_quote_that_does_not_name_the_county_is_only_a_warning():
 
 
 def test_not_relevant_gets_the_guides_defaults_and_needs_no_quote():
-    row, errors, _ = L.check_label(form(relevant="n", fips="other", illness=[], concern="", quote=""),
+    row, errors, _ = L.check_label(form(relevant="n", fips="", illness=[], concern="", quote=""),
                                    TEXT, "human_b")
     assert errors == []
-    assert (row["relevant"], row["illness"], row["concern"]) == ("n", "none", "0")
-    _, errors, _ = L.check_label(form(relevant="n", concern="2", quote=""), TEXT, "human_b")
+    assert (row["relevant"], row["fips"], row["illness"], row["concern"]) == ("n", "", "none", "0")
+    _, errors, _ = L.check_label(form(relevant="n", fips="", illness=[], concern="2", quote=""),
+                                 TEXT, "human_b")
     assert any("must be 0" in e for e in errors)
+
+
+def test_not_relevant_activity_elsewhere_keeps_its_illness():
+    row, errors, _ = L.check_label(form(relevant="n", fips="other", illness=["flu"], concern="", quote=""),
+                                   TEXT, "human_b")
+    assert errors == []
+    assert (row["relevant"], row["fips"], row["illness"], row["concern"]) == ("n", "other", "flu", "0")
+    # a county of other/unclear with nothing ticked is caught, not saved as "no activity"
+    _, errors, _ = L.check_label(form(relevant="n", fips="unclear", illness=[], quote=""), TEXT, "human_b")
+    assert any("give the illness" in e for e in errors)
+    _, errors, _ = L.check_label(form(relevant="n", fips="29189", illness=[], quote=""), TEXT, "human_b")
+    assert any("'other' or 'unclear'" in e for e in errors)
 
 
 def test_save_upserts_and_schema_reads_the_directory(tmp_path):
@@ -180,7 +193,9 @@ def test_load_human_labels_reports_bad_rows_with_their_file(tmp_path):
 
 def test_disagreements_count_only_what_the_report_scores():
     a = {"article_id": "x", "relevant": "n", "fips": "", "illness": "none", "concern": "0"}
-    assert L.disagreements(a, a | {"fips": "other"}) == []          # county is moot when irrelevant
+    e = a | {"fips": "other", "illness": "flu"}
+    assert L.disagreements(e, e | {"fips": "unclear", "illness": "rsv"}) == []   # both "elsewhere"
+    assert L.disagreements(a, e) == ["fips"]          # elsewhere vs no activity is scored (scope)
     b = {"article_id": "x", "relevant": "y", "fips": "29189", "illness": "flu", "concern": "2"}
     assert L.disagreements(b, b | {"concern": "3"}) == ["concern"]
     assert L.disagreements(b, b | {"illness": "rsv|flu"}) == ["illness"]

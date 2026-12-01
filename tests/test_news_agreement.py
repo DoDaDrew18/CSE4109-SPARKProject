@@ -154,3 +154,21 @@ def test_vader_scores_offline():
     s = score_texts({"bad": "The deadly outbreak is a terrible crisis for hospitals.",
                      "good": "Flu cases fell and the health department is pleased."}).set_index("article_id")
     assert s.loc["bad", "vader_compound"] < 0 < s.loc["good", "vader_compound"]
+
+
+def test_scope_separates_wrong_place_from_wrong_topic():
+    # humans: a = study county, b = flu elsewhere, c = off-topic
+    humans = frame([["a", "human_a", True, "29189", "flu", 2, None],
+                    ["b", "human_a", False, "other", "flu", 0, None],
+                    ["c", "human_a", False, None, "none", 0, None]])
+    # LLM agrees on relevant for all three, but calls b off-topic: a scope miss only
+    llm = frame([["a", "llm", True, "29189", "flu", 2, None],
+                 ["b", "llm", False, None, "none", 0, None],
+                 ["c", "llm", False, None, "none", 0, None]]).assign(run=1)
+    report, decisions = build_report(humans, llm, n_boot=20)
+    assert set(decisions) == {"relevant", "fips", "illness", "concern"}   # scope is never decided
+    section = report.split("## LLM vs human consensus")[1].split("## Decision")[0]
+    rows = {line.split("|")[1].strip(): line for line in section.splitlines() if line.startswith("| ")}
+    assert rows["relevant"].split("|")[3].strip() == "100%"
+    assert rows["scope"].split("|")[3].strip() == "67%"
+    assert "**scope**" in report

@@ -67,7 +67,8 @@ import pandas as pd
 
 from src.news.collect import CATALOG_PATH, read_catalog
 from src.news.ground import find_quote, names_county
-from src.news.schema import HUMAN_COLUMNS, HUMAN_DIR, HUMAN_LABELERS, LABEL_FIELDS, validate_label
+from src.news.schema import (HUMAN_COLUMNS, HUMAN_DIR, HUMAN_LABELERS, LABEL_FIELDS, label_scope,
+                             validate_label)
 from src.study import METROS, STUDY_FIPS
 
 __all__ = ["ASSIGNMENTS_PATH", "FILE_COLUMNS", "eligible", "make_assignments", "read_assignments",
@@ -215,13 +216,19 @@ def check_label(form: dict, text: str, labeler: str) -> tuple[dict, list[str], l
 
     Returns (row to store, errors, warnings). Errors block the save; warnings
     are shown and the label is kept. A relevant article must be complete and
-    carry a quote; a not-relevant one gets the guide's defaults (illness
-    ``none``, concern 0).
+    carry a quote; a not-relevant one gets the guide's defaults (concern 0,
+    and illness ``none`` when no illness is ticked), which are filled in
+    before validation so a county of ``other``/``unclear`` with no illness is
+    caught rather than saved as an article with no activity.
     """
     raw = {k: str(form.get(k) or "").strip() for k in ("article_id", *LABEL_FIELDS, "quote", "notes")}
     if isinstance(form.get("illness"), list):
         raw["illness"] = "|".join(str(i) for i in form["illness"])
     clean, errors = validate_label(raw)
+    if clean["relevant"] is False:
+        raw["illness"] = raw["illness"] or "none"
+        raw["concern"] = raw["concern"] or "0"
+        clean, errors = validate_label(raw)
     warnings: list[str] = []
 
     relevant = clean["relevant"]
@@ -280,12 +287,16 @@ def save_label(row: dict, root=HUMAN_DIR) -> Path:
 def disagreements(a: dict, b: dict) -> list[str]:
     """Fields where two labels of one article differ in a way the agreement
     report scores: county, illness and concern only matter if either side
-    calls the article relevant."""
+    calls the article relevant. On two not-relevant labels the county still
+    matters when it changes the label's scope (activity elsewhere vs none);
+    that shows up as ``fips``, the field that carries it."""
     ca, _ = validate_label(dict(a))
     cb, _ = validate_label(dict(b))
     fields = ["relevant"] if ca["relevant"] != cb["relevant"] else []
     if ca["relevant"] is True or cb["relevant"] is True:
         fields += [f for f in ("fips", "illness", "concern") if ca[f] != cb[f]]
+    elif label_scope(ca["relevant"], ca["fips"]) != label_scope(cb["relevant"], cb["fips"]):
+        fields.append("fips")
     if ca["event_week"] != cb["event_week"]:
         fields.append("event_week")
     return fields

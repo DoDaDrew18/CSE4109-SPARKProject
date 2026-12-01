@@ -246,7 +246,7 @@ def test_cited_articles_only_once_published(world, tmp_path, monkeypatch):
     rows = [("a00000000001", "y", "17031", "flu", "3", "Several Chicago hospitals went on diversion"),
             ("a00000000002", "y", "17031", "flu", "2", "Cook County flu cases doubled this week"),
             ("a00000000003", "y", "47157", "flu", "2", "Memphis flu cases doubled this week"),
-            ("a00000000004", "n", "other", "none", "0", "")]
+            ("a00000000004", "n", "other", "flu", "0", "")]
     pd.DataFrame([{"article_id": a, "labeler": "human_a", "relevant": r, "fips": f, "illness": i,
                    "concern": c, "event_week": "", "quote": q, "notes": ""} for a, r, f, i, c, q in rows]
                  ).to_csv(tmp_path / "labels/human/human_a.csv", index=False)

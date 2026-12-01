@@ -33,6 +33,11 @@ Scoring conventions:
   same scope applies to the human-human and LLM-human comparisons.
 * Human disagreements without adjudication are excluded from the consensus
   (``schema.human_consensus``).
+* ``scope`` is derived, not labeled: ``study`` (relevant), ``elsewhere``
+  (not relevant, activity outside the study counties or in an unclear one)
+  or ``no_activity`` (``schema.label_scope``). It splits a "relevant"
+  disagreement into a wrong place versus a wrong topic. It is reported
+  beside the four fields but has no decision of its own.
 """
 
 from __future__ import annotations
@@ -43,15 +48,21 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.news.schema import HUMAN_SOURCES, ILLNESSES, load_human_labels, human_consensus
+from src.news.schema import (HUMAN_SOURCES, ILLNESSES, LABEL_FIELDS, human_consensus,
+                             label_scope, load_human_labels)
 
-__all__ = ["NULL", "FIELDS", "confusion_matrix", "cohen_kappa", "percent_agreement",
-           "bootstrap_ci", "precision_recall", "paired_values", "compare_field",
-           "decide", "build_report"]
+__all__ = ["NULL", "FIELDS", "REPORT_FIELDS", "confusion_matrix", "cohen_kappa",
+           "percent_agreement", "bootstrap_ci", "precision_recall", "paired_values",
+           "compare_field", "decide", "build_report"]
 
 NULL = "∅"
-FIELDS = ("relevant", "fips", "illness", "concern")
+FIELDS = ("relevant", "fips", "illness", "concern")      # each gets a decision
+REPORT_FIELDS = (*FIELDS, "scope")                       # scope: reported, never decided
 CONCERN_LEVELS = (0, 1, 2, 3)
+
+
+def _with_scope(df: pd.DataFrame) -> pd.DataFrame:
+    return df.assign(scope=[label_scope(r, f) for r, f in zip(df["relevant"], df["fips"])])
 
 
 # ---------------------------------------------------------------- statistics
@@ -289,6 +300,7 @@ def build_report(humans: pd.DataFrame, llm: pd.DataFrame | None, vader: pd.DataF
              "grounding); counted as a disagreement.", ""]
 
     # human-human
+    humans = _with_scope(humans)
     a = humans[humans["labeler"] == "human_a"]
     b = humans[humans["labeler"] == "human_b"]
     double = sorted(set(a["article_id"]) & set(b["article_id"]))
@@ -298,7 +310,7 @@ def build_report(humans: pd.DataFrame, llm: pd.DataFrame | None, vader: pd.DataF
               f"{humans['article_id'].nunique()} articles have any human label.", ""]
     if double:
         hh = {f: compare_field(_one_per_article(a), _one_per_article(b), f, n_boot, seed)
-              for f in FIELDS}
+              for f in REPORT_FIELDS}
         lines += _table(hh.values()) + [""]
 
     decisions = {}
@@ -306,13 +318,14 @@ def build_report(humans: pd.DataFrame, llm: pd.DataFrame | None, vader: pd.DataF
         lines += ["## LLM vs human consensus", "", "No LLM labels found.", ""]
         return "\n".join(lines), decisions
 
-    consensus = human_consensus(humans)
+    llm = _with_scope(llm)
+    consensus = human_consensus(humans, (*LABEL_FIELDS, "scope"))
     run1 = _one_per_article(llm[llm["run"] == llm["run"].min()]) if "run" in llm else _one_per_article(llm)
     meta = []
     for col in ("model", "served_model", "prompt_hash"):
         if col in llm:
             meta.append(f"{col}: {', '.join(sorted(map(str, llm[col].dropna().unique())))}")
-    lc = {f: compare_field(run1, consensus, f, n_boot, seed) for f in FIELDS}
+    lc = {f: compare_field(run1, consensus, f, n_boot, seed) for f in REPORT_FIELDS}
     lines += ["## LLM vs human consensus", "", "; ".join(meta), "",
               f"{consensus['article_id'].nunique()} articles with a human consensus.", ""]
     lines += _table(lc.values()) + [""]
@@ -324,7 +337,7 @@ def build_report(humans: pd.DataFrame, llm: pd.DataFrame | None, vader: pd.DataF
     lines.append("")
 
     lines += ["## LLM precision / recall by class (vs consensus)", ""]
-    for f in ("relevant", "fips", "concern"):
+    for f in ("relevant", "scope", "fips", "concern"):
         pred, truth = paired_values(run1, consensus, f)
         if pred:
             lines += [f"**{f}**", ""] + _md_frame(precision_recall(pred, truth), index=False) + [""]
@@ -333,7 +346,7 @@ def build_report(humans: pd.DataFrame, llm: pd.DataFrame | None, vader: pd.DataF
         lines += _md_frame(_illness_binary(run1, consensus), index=False) + [""]
 
     lines += ["## Confusion matrices (rows = LLM, columns = human consensus)", ""]
-    for f in FIELDS:
+    for f in REPORT_FIELDS:
         pred, truth = paired_values(run1, consensus, f)
         if pred:
             cm = confusion_matrix(pred, truth)
@@ -344,7 +357,7 @@ def build_report(humans: pd.DataFrame, llm: pd.DataFrame | None, vader: pd.DataF
         r1, r2 = sorted(llm["run"].unique())[:2]
         x = _one_per_article(llm[llm["run"] == r1])
         y = _one_per_article(llm[llm["run"] == r2])
-        sc = [compare_field(x, y, f, n_boot, seed) for f in FIELDS]
+        sc = [compare_field(x, y, f, n_boot, seed) for f in REPORT_FIELDS]
         lines += [f"## LLM self-consistency (run {r1} vs run {r2})", "",
                   "Same model, same prompt, twice. The model's sampling cannot be fixed at "
                   "temperature 0, so this is the measured noise floor of a single LLM run.", ""]

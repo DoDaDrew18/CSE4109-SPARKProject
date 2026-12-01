@@ -14,7 +14,7 @@ import pytest
 
 from src.news import label as L
 from src.news.ground import find_quote, ground_row, names_county, normalize
-from src.news.schema import (LabelFormatError, human_consensus, load_human_labels,
+from src.news.schema import (LabelFormatError, human_consensus, label_scope, load_human_labels,
                              validate_label)
 from src.study import STUDY_FIPS
 
@@ -166,6 +166,27 @@ def test_validate_label_cross_field_rules():
     _, errors = validate_label({"article_id": "a", "relevant": "maybe", "fips": "99999", "illness": "flu|none",
                                 "concern": 5})
     assert len(errors) == 4
+
+
+@pytest.mark.parametrize("fips, illness, ok, scope", [
+    ("other", "flu", True, "elsewhere"),        # activity outside the study counties
+    ("unclear", "rsv|flu", True, "elsewhere"),  # local, county unknown
+    ("", "none", True, "no_activity"),          # off-topic
+    ("other", "none", False, "elsewhere"),      # "elsewhere" but no illness
+    ("", "flu", False, "no_activity"),          # an illness but no place for it
+    ("29189", "none", False, None),             # a not-relevant article never gets a study county
+])
+def test_not_relevant_says_which_kind_of_no(fips, illness, ok, scope):
+    _, errors = validate_label({"article_id": "a", "relevant": "n", "fips": fips, "illness": illness,
+                                "concern": 0})
+    assert (errors == []) is ok, errors
+    assert label_scope("n", fips) == scope
+
+
+def test_label_scope_of_relevant_and_missing():
+    assert label_scope(True, "29189") == "study" and label_scope("y", None) == "study"
+    assert label_scope(None, "other") is None and label_scope(pd.NA, "") is None
+    assert label_scope(False, float("nan")) == "no_activity"
 
 
 def test_template_loads_with_examples_dropped():

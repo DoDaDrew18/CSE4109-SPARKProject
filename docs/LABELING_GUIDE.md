@@ -37,8 +37,16 @@ of what the illness numbers actually were that week.
    - that activity is in a study county (see **fips**);
    - it describes the current season, i.e. activity within about 4 weeks
      of the publish date.
-   Otherwise `n`. When `n`: `illness = none`, `concern = 0`, `fips` may be
-   left blank or set to `other`/`unclear`, `event_week` blank, no quotes needed.
+   Otherwise `n`. When `n`: `concern = 0`, `event_week` blank, no quotes
+   needed, and `fips` + `illness` say which kind of "no" it is:
+   - current respiratory illness activity, but outside the study counties
+     (another county, a state, the nation) → `fips = other`, `illness` =
+     the illness(es) it reports;
+   - current local activity, but you cannot tell which study county →
+     `fips = unclear`, `illness` = the illness(es) it reports;
+   - no current respiratory illness activity anywhere (off-topic, policy,
+     last season) → `fips` blank, `illness = none`.
+   A not-relevant article never gets a study county.
 
 2. **fips** — the county whose activity the article describes. One of the
    seven FIPS above, `other` (a named place outside the study counties, or
@@ -56,7 +64,8 @@ of what the illness numbers actually were that week.
    **Several allowed**, written with `|` (e.g. `flu|rsv`), when the article
    reports activity for each. Use `respiratory_general` only when no specific
    virus is named ("respiratory illnesses", "cold and flu season" without flu
-   data counts as `flu`). `none` is used alone and only when relevant = `n`.
+   data counts as `flu`). `none` is used alone, only on a not-relevant
+   article that reports no respiratory illness activity.
 
 4. **concern** (0–3) — how bad the article says local activity is *now*.
    Score what is reported, not the tone of the writing.
@@ -92,8 +101,10 @@ of what the illness numbers actually were that week.
   that county. If no sentence names the place, use `unclear`, not a guess.
 - The quote must support the field it is attached to. A quote about
   vaccines does not support concern 3.
-- No quote is needed for `relevant = n`, `illness = none`, `fips = unclear`,
-  blank `event_week`, or concern 0 on a not-relevant article.
+- No quote is needed for `relevant = n`, `illness = none`, `fips = other`
+  or `unclear`, blank `event_week`, or concern 0 on a not-relevant article.
+  The LLM still gives an `illness_quote` for any illness other than `none`,
+  relevant or not.
 - If you cannot find a quote for a field, leave the field blank. A blank is
   better than an unsupported label: code drops every label whose quote is not
   found in the article.
@@ -117,27 +128,37 @@ positivity has doubled in two weeks and urges residents to get vaccinated."
 went on diversion Tuesday as emergency rooms filled with flu and RSV
 patients." → y, 47157, flu|rsv, 3.
 
+**Not relevant, activity elsewhere.** WREG, Dec 2025: "Nashville hospitals
+are seeing a jump in RSV patients, Metro Public Health said." → n, other,
+rsv, 0. Nashville is not a study county.
+
+**Not relevant, no activity.** KSDK, Jun 2025: a story on a new parking
+garage at a St. Louis hospital → n, county blank, none, 0.
+
 ## Tricky cases
 
 - **National story on a local station.** A CDC national flu update on
-  KMOV's website with no local numbers → relevant n, fips other. If the same
+  KMOV's website with no local numbers → relevant n, fips other, illness
+  flu. If the same
   story adds "Locally, SSM Health says its St. Louis ERs are seeing more flu
   patients" → relevant y, quote that local sentence, fips 29510.
 - **State-wide numbers.** "Missouri flu cases rose 40%" with no county →
-  relevant n, fips other. Illinois data in a Chicago outlet is still `other`
-  unless Cook County or Chicago is named.
+  relevant n, fips other, illness flu. Illinois data in a Chicago outlet is
+  still `other` unless Cook County or Chicago is named.
 - **Last-year retrospective.** "Last winter's tripledemic overwhelmed
-  Louisville hospitals" in a September preview piece → relevant n (not
-  current). If the piece also says "and this year cases are already rising in
-  Louisville," label that current part.
+  Louisville hospitals" in a September preview piece → relevant n, county
+  blank, illness none (no current activity). If the piece also says "and this
+  year cases are already rising in Louisville," label that current part.
 - **Hard negatives.** Allergy season, wildfire smoke, measles, norovirus,
-  pneumonia vaccine ads, hospital finance news, obituaries, and COVID policy or
-  lawsuits with no activity → relevant n.
+  bird flu in animals, pneumonia vaccine ads, hospital finance news,
+  obituaries, and COVID policy or lawsuits with no activity → relevant n,
+  county blank, illness none.
 - **Two counties.** Pick the county the article mainly describes; mention
   the other in `notes` (humans only).
 - **Hospital system, not county.** "BJC hospitals saw a spike" — BJC
   serves both St. Louis counties. Use the hospital's location if named
-  (Barnes-Jewish is in the city → 29510); otherwise `unclear`.
+  (Barnes-Jewish is in the city → 29510); otherwise `unclear`, which makes
+  it relevant n, fips unclear, illness as reported.
 
 ## Human workflow
 
