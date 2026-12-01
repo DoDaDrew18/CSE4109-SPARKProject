@@ -10,7 +10,7 @@ few and the error messages matter more than the type machinery.
 Canonical row (see docs/LABELING_GUIDE.md for meaning):
 
     article_id   str
-    labeler      str     human_a | human_b | adjudicated | llm
+    labeler      str     human_a | human_b | human_c | adjudicated | llm
     relevant     bool | None
     fips         str | None    one of STUDY_FIPS, "other", "unclear"
     illness      str | None    "|"-joined sorted subset of ILLNESSES, or "none"
@@ -41,7 +41,9 @@ LABEL_FIELDS: tuple[str, ...] = ("relevant", "fips", "illness", "concern", "even
 
 HUMAN_COLUMNS: tuple[str, ...] = ("article_id", "labeler", "relevant", "fips", "illness",
                                   "concern", "event_week", "quote", "notes", "is_example")
-HUMAN_LABELERS: tuple[str, ...] = ("human_a", "human_b", "adjudicated")
+# human_a and human_b both label the double set (the human-human kappa);
+# human_c is a third person labeling only articles nobody else has.
+HUMAN_LABELERS: tuple[str, ...] = ("human_a", "human_b", "human_c", "adjudicated")
 
 # Where human labels live. The guide's hand-made sheet, plus one file per labeler
 # written by the labeling app (src/news/label_app.py). One file per person means

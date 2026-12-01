@@ -197,7 +197,7 @@ def test_human_csv_errors_list_every_bad_line(tmp_path):
     p = tmp_path / "h.csv"
     p.write_text("article_id,labeler,relevant,fips,illness,concern,event_week,quote\n"
                  "a1,human_a,y,29189,flu,2,,q\n"
-                 "a2,human_c,y,29189,flu,2,,q\n"
+                 "a2,human_z,y,29189,flu,2,,q\n"
                  "a3,human_a,y,29189,flu,9,,q\n")
     with pytest.raises(LabelFormatError) as exc:
         load_human_labels(p)
