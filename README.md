@@ -304,7 +304,7 @@ git clone https://github.com/DoDaDrew18/CSE4109-SPARKProject.git
 cd CSE4109-SPARKProject
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt     # wheels only; no GDAL or compiler needed
-python -m pytest tests/ -q          # expect 322 passed, all offline (macOS: brew install libomp)
+python -m pytest tests/ -q          # expect 340 passed, all offline (macOS: brew install libomp)
 ```
 
 Delphi limits anonymous use to ~60 requests/hour. A free key
@@ -334,9 +334,11 @@ src/news/              collect, fetch, label (LLM), label_app (humans), ground, 
 src/spatial/           shapes, hot spots (Gi*, local Moran), map, SaTScan export,
                        query + query_map + app (natural-language map, Demo II)
 src/app/               Region Ask web app: region → counties, vintage data, agents, LLM answer
+src/national_vintages.py   every US HSA's NSSP values as public on each date
+src/national_covariates.py NOAA weather + CAMS air quality per HSA
 labels/                article catalog, labeling order, hand labels per labeler (committed)
 docs/                  overview, schematic, pipeline chart, labeling guide
-demo/                  St. Louis map views + screenshots
+demo/                  result figures and the St. Louis map
 tests/                 pytest suite (offline; no network needed)
 raw/, data/            snapshots, pulls, derived tables (gitignored)
 ```
