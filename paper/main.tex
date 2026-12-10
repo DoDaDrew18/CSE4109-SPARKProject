@@ -1,0 +1,243 @@
+\documentclass{article}
+
+\usepackage[preprint]{neurips_2025}
+\makeatletter
+\renewcommand{\@noticestring}{CSE 4109: Introduction to AI for Health, Final Report, Fall 2026. Washington University in St.~Louis.}
+\makeatother
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts,amsmath}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+
+\title{Nowcasting County-Level Respiratory Illness\\from Data as It Was Published}
+
+\author{%
+  Andrew Aviado \quad Brian Zhou \quad Noah Wolk\\
+  Department of Computer Science \& Engineering, Department of Statistics \& Data Science\\
+  Washington University in St.~Louis\\
+  \texttt{\{aviado, zhou.brian, n.j.wolk\}@wustl.edu}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Emergency departments (EDs) and health departments plan staffing, beds, and advisories around respiratory surges, but surveillance numbers arrive one to two weeks late and are revised for weeks. We study \emph{nowcasting}: estimating the current week's share of ED visits for COVID-19, influenza, and RSV in a local area, using only data that was public on the prediction date. We rebuilt CDC National Syndromic Surveillance Program (NSSP) data as published on each of 129 weekly dates (April 2024 to November 2026) and scored models against final values in a rolling-origin backtest. A gradient-boosted model of week-to-week change, trained on the settled history of 675 Health Service Areas (HSAs), reduced mean absolute error by 19\% relative to carrying the last published value forward (0.59 vs.\ 0.72 points, 462 county-weeks, $p<0.001$). Applied unchanged to every HSA with CDC data, it beat the same baseline in 588 of 645 areas. Conformal 80\% intervals covered 89\% of final values, and an analog-based rise warning reached AUC 0.78. Local news, labeled by a local LLM with a quote-grounding check (Cohen's $\kappa=0.74$ against humans on relevance), helped only at a few sudden peaks, and a synthetic-signal power test shows our corpus is too small to establish that gain. All data are public and aggregate.
+\end{abstract}
+
+\section{Introduction}
+
+Respiratory viruses produce sharp winter surges in ED demand. When influenza, COVID-19, and RSV peak together, as in January 2025 and December 2025, EDs board patients, hospitals postpone elective procedures, and health departments decide when to issue masking or vaccination advisories. Each depends on knowing \emph{how much respiratory illness there is this week}. The main U.S.\ source, the CDC National Syndromic Surveillance Program (NSSP), reports the weekly percentage of ED visits with a diagnosed respiratory virus per Health Service Area (HSA), a group of counties that share hospitals~\cite{cdc_nssp_rdmq}. Those numbers have two defects that matter for decision support. They are \textbf{late}: about 79\% of weeks first appear one week after they end. And they are \textbf{revised}: at the January 2026 influenza peak, 19\% of U.S.\ counties' first published value later moved by 10\% or more (1{,}370 upward, 215 downward). For our home metro the gap was total. NSSP published nothing for any Missouri county, including St.~Louis, until June 2026.
+
+A model that is trained and scored on the \emph{final} series uses numbers nobody had at the time, so it looks better than it would have been in practice~\cite{mcdonald2021auxiliary}. We therefore pose the clinical-informatics problem narrowly: \emph{on a given date, using only what was public that day, how accurately can we estimate this week's respiratory share of ED visits in a local area, and do faster local signals (weather, wastewater, local news) help?} We contribute (1) a vintage-aware pipeline that rebuilds NSSP, wastewater, weather, and news as published on each past date and raises an error if a future value enters a feature; (2) a model comparison in which a nonlinear model trained on national HSA history beats local baselines, with calibrated intervals and a rise warning; (3) an evaluation of LLM-labeled local news with human agreement, a grounding check, and a power analysis; and (4) an account of the data-quality failures any deployment would face.
+
+\section{Related work}
+
+\textbf{Digital and auxiliary surveillance.} Google Flu Trends estimated influenza-like illness from search queries~\cite{ginsberg2009detecting} but later overestimated the 2012--13 season about twofold, partly because search behavior and the search engine itself changed~\cite{lazer2014parable}. HealthMap and related systems classify news and other web reports to detect outbreaks early~\cite{freifeld2008healthmap,brownstein2009digital}, and combining several digital streams improved influenza tracking over any single one~\cite{santillana2015combining}. These systems show that text arrives early, but mostly target detection at national or state scale, not information beyond the official series' own history.
+
+\textbf{Nowcasting under reporting delay.} Statistical nowcasting models the reporting-delay distribution to correct incomplete recent counts~\cite{hohle2014bayesian,mcgough2020nowcasting}, and a multi-team study of German COVID-19 hospitalizations showed that such methods differ substantially in calibration when evaluated in real time~\cite{wolffram2023collaborative}. These methods require line-list or delay-triangle data, which NSSP does not publish at the sub-state level.
+
+\textbf{Forecasting with honest vintages.} Delphi's Epidata archives each version of many U.S.\ indicators~\cite{reinhart2021open}. Using it, McDonald et al.\ found that auxiliary indicators improved COVID-19 case forecasts only modestly once models were restricted to data available on the forecast date~\cite{mcdonald2021auxiliary}, the evaluation design we adopt. In the CDC FluSight challenge~\cite{mathis2024flusight}, the top-performing Flusion model pooled training data across locations with gradient boosting and a quantile loss~\cite{ray2025flusion}. Wastewater concentrations track community infection~\cite{peccia2020measurement}, but U.S.\ wastewater data are themselves revised.
+
+\textbf{Gap.} Prior work used national or state targets, scored on finalized data, or treated news as a detection tool. We know of no study that tests LLM-extracted local news as a feature for \emph{county-scale ED nowcasting} under vintage evaluation, with human-validated labels and a power analysis.
+
+\section{Methods}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum height=0.75cm, text width=1.8cm, fill=#1},
+  box/.default=gray!8,
+  arr/.style={-{Stealth[length=4pt]}, thick, gray!70!black}]
+\node[box=blue!8] (c) {\textbf{Collect}\\NSSP, NWSS,\\NOAA, CAMS, news};
+\node[box=blue!8, right=0.32cm of c] (s) {\textbf{Snapshot}\\append-only,\\one per release};
+\node[box=blue!8, right=0.32cm of s] (v) {\textbf{Vintage}\\\texttt{load\_vintage}\\$(\text{src}, D)$};
+\node[box=blue!8, right=0.32cm of v] (a) {\textbf{Align}\\area$\times$week$\times D$;\\LeakError};
+\node[box=orange!12, right=0.32cm of a] (m) {\textbf{Nowcast}\\GBM on national\\HSA history};
+\node[box=orange!12, right=0.32cm of m] (e) {\textbf{Score}\\vs.\ final value;\\Wilcoxon, Holm};
+\node[box=green!10, below=0.22cm of v, text width=2.6cm] (n) {\textbf{News}\\LLM label + quote check;\\human $\kappa$};
+\draw[arr] (c)--(s); \draw[arr] (s)--(v); \draw[arr] (v)--(a); \draw[arr] (a)--(m); \draw[arr] (m)--(e);
+\draw[arr] (c.south) |- (n.west); \draw[arr] (n.east) -| (a.south);
+\end{tikzpicture}
+\caption{Pipeline. Every feature for prediction date $D$ is read through \texttt{load\_vintage}, which returns only values published on or before $D$. Final values are used only to score.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Data and cohort}
+
+\textbf{Target.} The outcome is $y_{a,t}$, the percentage of all ED visits in area $a$ during week $t$ with a diagnosed COVID-19, influenza, or RSV code (``combined''), from NSSP~\cite{cdc_nssp_rdmq}. NSSP computes sub-state values per HSA and copies each value to every county in the HSA. We therefore model and score at the HSA level and count each HSA once; This is an area-level syndromic outcome, not a patient-level one, so no protected health information enters the study.
+
+\textbf{Vintages.} Let $y^{(D)}_{a,t}$ be the value for week $t$ as published on date $D$. We rebuilt 129 weekly vintages from April 2024 onward through Delphi Epidata's \texttt{as\_of} interface~\cite{reinhart2021open} and, after Delphi stopped serving new NSSP data after 2026-09-22, by saving CDC's own table each week. An append-only store writes each release once. All training and scoring code reads data only through \texttt{load\_vintage(source, D)}, and the alignment step raises an error if any row dated after $D$ appears in a feature.
+
+\textbf{Study areas.} St.~Louis is the home metro; Kansas City, Chicago, Indianapolis, Memphis, and Louisville test whether results carry over (seven counties in six metros). Because Missouri had no real-time NSSP data before June 2026, the scored backtest uses the four metros with real-time data: 462 county-weeks, June 2024 to August 2026. For training and the national test we use all 675 HSAs that CDC publishes, which cover about 62\% of the U.S.\ population.
+
+\textbf{Auxiliary signals.} (i) \emph{Wastewater}: CDC NWSS viral activity per sewer site, mapped to county and population-weighted. (ii) \emph{Weather}: NOAA NCEI temperature and precipitation, plus airport humidity from the Iowa Environmental Mesonet. (iii) \emph{Air quality}: CAMS PM$_{2.5}$ and ozone. Weather and air quality are treated as available seven days after the fact. (iv) \emph{Local news}: 196 candidate articles from GDELT~\cite{leetaru2013gdelt}, web search, and manual search (82 from St.~Louis), 168 with retrievable text; only URLs and labels are stored.
+
+\subsection{Healthcare-data characteristics and how we handled them}
+
+\textbf{Revision (backfill).} First prints are systematically low and move later; about 26\% of HSA-weeks change by more than 5\% between first and final print. We score against final values but train the main model only on weeks at least 8 weeks old on the prediction date, after which fewer than 2\% of values move by more than 5\%.
+\textbf{Missing and non-random reporting.} Whole states are ``Data Unavailable'' in some weeks (all of California, Florida, and Ohio in the week ending 2025-11-07), Missouri was absent until June 2026, and one week is missing from Delphi's archive. We never impute a target. Missouri's back-filled 2024--25 values are implausibly low (a January 2025 peak median of 0.2\% across 115 counties versus 7.8\% in Chicago), consistent with incomplete facility reporting, so we exclude Missouri from training before June 2026.
+\textbf{Silent revision of covariates.} CDC re-posts the entire NWSS history weekly and rescaled it in August 2026 (31\% of site-weeks changed category). Honest wastewater vintages exist only from 2026-04-17, recovered from the Internet Archive; earlier weeks are flagged as a proxy.
+\textbf{Sparse areas.} HSAs that are mostly 0\% (tiny EDs) are mapped but not scored.
+
+\subsection{Models}
+
+All models predict $\hat y_{a,t}$ on date $D$ for the newest week $t$, given the vintage $y^{(D)}_{a,\cdot}$ whose newest value is typically one week older. The baseline is \textbf{carry-forward}: $\hat y_{a,t}=y^{(D)}_{a,t-\ell}$, the newest published value. We compare a ladder of models, all with settings fixed in advance rather than tuned on scored weeks:
+(a) \textbf{ARIMA(2,1,0)} on each area's vintage series;
+(b) \textbf{ridge regression} on local autoregressive and seasonal (Fourier) features, then adding weather, wastewater, and news, trained on the roughly 150 weeks each metro has, which is too few for a flexible model;
+(c) \textbf{models trained on national HSA history}: ridge, RBF-kernel SVM (10k-row sample), random forest, XGBoost~\cite{chen2016xgboost}, and histogram gradient boosting (HistGBM, scikit-learn~\cite{pedregosa2011scikit}, in the style of LightGBM~\cite{ke2017lightgbm}).
+
+The national models learn the log change between the newest published value and the target week,
+\[
+\hat y_{a,t} = y^{(D)}_{a,t-\ell}\cdot \exp\!\big(f(\mathbf{x}_{a,D})\big),
+\]
+where $\mathbf{x}$ contains the newest level, the last two weekly log changes (momentum), and time-of-year harmonics. Modeling change rather than level lets one function serve areas with very different baselines.
+
+\textbf{Uncertainty and rise warning.} For decision support a point estimate is not enough. We fit two HistGBM models for the 10th and 90th percentiles of the weekly change and calibrate them with conformalized quantile regression~\cite{romano2019conformalized} on the newest 12 settled weeks, giving an 80\% interval. A separate \emph{Outlook} estimate finds the 60 most similar past situations (level, momentum, time of year) across the 675 HSAs and reports the fraction in which ED share rose by 10\% or more the next week.
+
+\textbf{Pre-registered improvement.} We chose candidate changes using the 2024--25 season only (dev) and scored the single pick once on 2025--26 (test). The pick, \texttt{revision+L1}, corrects the newest value for expected backfill and trains for the median with an absolute-error loss, following Flusion~\cite{ray2025flusion}.
+
+\subsection{News extraction}
+
+Each article is labeled with relevance, county FIPS, illness, and a concern level from 0 (none) to 3 (surge). We use an ordinal concern scale instead of open-ended sentiment because outbreak news is almost always negative in tone. A local, free model (Qwen3 8B via Ollama~\cite{yang2025qwen3}) produces the labels, and each label must include a quote; code checks that the quote appears verbatim in the article and drops the label if it does not. Article text is screened for prompt-injection markers before and after labeling~\cite{greshake2023not}; none matched. Humans labeled the same articles in a browser app that enforces the guide and hides the collection stratum and other labels; two labelers independently labeled 30 stratified articles to measure agreement (Cohen's $\kappa$~\cite{cohen1960coefficient}). News enters the model as weekly counts and mean concern per area, only from the week each article was published.
+
+\subsection{Evaluation}
+
+We use a rolling-origin backtest: on each Saturday $D$, every model is fit on what was public by $D$, predicts the current week, and is scored later against the final value. Metrics are mean absolute error (MAE, in percentage points of ED visits) and skill $=1-\mathrm{MAE}/\mathrm{MAE}_{\text{carry-forward}}$. Errors are paired by area-week and are not normally distributed, so we compare models with the paired Wilcoxon signed-rank test and correct for multiple comparisons with Holm's method~\cite{holm1979simple}. For intervals we report empirical coverage; for the rise warning, AUC and Brier skill. A synthetic-injection test (Section 4.5) estimates the power of the news comparison.
+
+\section{Experiments and results}
+
+\subsection{Exploratory analysis}
+
+Three findings shaped the design. First, \textbf{revision is large and directional}: the 19\% of counties revised by 10\% or more at the January 2026 peak were revised upward about six times as often as downward, so first prints understate rising weeks, the weeks that matter most. Second, \textbf{the lag is worst at onsets}. On Saturday 27 December 2025, Chicago's newest official value was 3.2\% (week ending 13 December), while the settled value for the week being nowcast was 11.9\%, nearly four times higher. St.~Louis had no official value at all until June 2026. Third, \textbf{weather added nothing beyond season}, which raised the bar for news to beating a seasonal model rather than a flat mean.
+
+\subsection{Main nowcasting results}
+
+\begin{table}[t]
+\centering\footnotesize
+\begin{minipage}[t]{0.53\linewidth}\vspace{0pt}\centering
+\caption{Backtest, 462 county-weeks in four metros (Jun 2024--Aug 2026). Skill and $p$ (paired Wilcoxon) are vs.\ carry-forward.}
+\label{tab:main}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model & MAE & Skill & $p$ \\
+\midrule
+Carry forward & 0.72 & -- & -- \\
+ARIMA(2,1,0), local & 0.71 & $+2\%$ & $<$.001 \\
+Ridge, local AR+season & 0.83 & $-15\%$ & .96 \\
+\quad +weather/wastewater & 0.87 & $-20\%$ & .57/.59 \\
+Ridge, national & 0.78 & $-8\%$ & .001$^\dagger$ \\
+SVM (RBF), national & 0.61 & $+16\%$ & $<$.001 \\
+XGBoost, national & 0.60 & $+17\%$ & $<$.001 \\
+Random forest, national & 0.59 & $+18\%$ & $<$.001 \\
+\textbf{HistGBM, national} & \textbf{0.59} & $\mathbf{+19\%}$ & $<$\textbf{.001} \\
+\bottomrule
+\multicolumn{4}{@{}l}{\scriptsize $^\dagger$significantly worse than carry-forward.}
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.45\linewidth}\vspace{0pt}\centering
+\caption{News labeling. Relevance: the article reports current respiratory activity in a study county.}
+\label{tab:news}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lc@{}}
+\toprule
+Quantity & Value \\
+\midrule
+Found\,/\,with text\,/\,labeled & 196\,/\,168\,/\,$\sim$160 \\
+Local outbreak news (human) & 80 \\
+Human vs.\ human (30 articles) & $\kappa=0.73$ \\
+Qwen3 8B vs.\ humans & $\kappa=0.74$ \\
+LLM names county & 30 of 77 \\
+\quad of which correct & 28 of 30 \\
+Human raw agreement & 87\% \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+Table~\ref{tab:main} gives the comparison. Every nonlinear model trained on national history beats carry-forward, while a linear model on the same data and features loses. The four nonlinear models are statistically tied (HistGBM vs.\ random forest $p=0.79$, vs.\ SVM $p=0.39$, vs.\ XGBoost $p=0.046$, which does not survive Holm correction), so the gain comes from pooled national history plus a nonlinear fit rather than from one algorithm. Local ridge models trained on about 150 weeks lose to carry-forward, and adding weather or wastewater makes them slightly worse. HistGBM beats carry-forward in every scored metro: Chicago $+12\%$, Indianapolis $+17\%$, Memphis $+18\%$, Louisville $+25\%$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.68\linewidth]{figs/fig_timeline_chi.png}
+\caption{Chicago (Cook County). Each point is the nowcast made on that Saturday from that day's data. Both carry-forward (gray) and HistGBM (blue) lag the sharp December 2025 onset; HistGBM tracks declines and shoulders more closely.}
+\label{fig:chi}
+\end{figure}
+
+\textbf{Where it fails.} Figure~\ref{fig:chi} shows the failure mode: the model lags sharp onsets (Chicago, December 2025; Louisville, January 2025). Onsets are where hospitals most need warning, and where a faster signal would have to help.
+
+\textbf{Ablation.} Without time-of-year harmonics skill fell from $+19\%$ to $+7\%$; without momentum, to $+14\%$. Dropping the study metros' own HSAs from training changed nothing ($+19\%$, $p=0.58$): the dynamics transfer from the rest of the country.
+
+\textbf{Pre-registered improvement.} \texttt{revision+L1} scored best on dev ($+21.3\%$ vs.\ $+17.2\%$) and on test ($+24.4\%$ vs.\ $+21.1\%$ for HistGBM; $+22.7\%$ vs.\ $+18.9\%$ over all 462 weeks). The test gain is not significant (paired Wilcoxon $p=0.70$; bootstrap MAE difference $-0.019$, 95\% CI $[-0.051, +0.011]$) and comes mostly from peak weeks. An age-aware variant and an ensemble did not beat HistGBM, so we kept it.
+
+\textbf{No official data on the date.} For areas and dates with no published value (Missouri before June 2026), a season-only model was best (skill $+0.35$ relative to the mean); adding weather made it slightly worse ($p<0.001$).
+
+\subsection{Generalization across the United States}
+
+\begin{figure}[t]
+\centering
+\begin{minipage}[c]{0.49\linewidth}
+\includegraphics[width=\linewidth]{figs/us_map.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.47\linewidth}
+\caption{Error of the HistGBM nowcast relative to carry-forward in each HSA, Jul 2025--Aug 2026, using only data public each Saturday. Blue is better. Hatched: no CDC data or fewer than 20 weeks. Outlined: study metros.}
+\label{fig:us}
+\end{minipage}
+\end{figure}
+
+We applied the same model, unchanged, to every HSA with CDC data from July 2025 to August 2026 (Figure~\ref{fig:us}). It beat carry-forward in 588 of 645 areas and reduced error by 11\% nationally, versus 21\% in our four metros over the same period. Over both seasons the national reduction was 7\% (548 of 645 areas better) versus 19\% in the metros. The model helps almost everywhere, but less than in the large metros where we developed it; we did not tune any setting per area.
+
+\subsection{Uncertainty and rise warning}
+
+On 532 vintaged county-weeks, the conformal 80\% interval contained the final value 89\% of the time, slightly conservative, which is the safer direction for capacity planning. The analog rise warning (probability of a 10\%+ increase next week) reached AUC 0.78 and a Brier skill of $+22\%$ against the true base rate known in hindsight. It is overconfident in its middle range: when it predicted 40--60\% (mean 51\%), rises occurred 35\% of the time.
+
+\subsection{Local news}
+
+\textbf{Label quality.} The LLM matched humans on relevance as well as humans matched each other (Table~\ref{tab:news}), which meets the decision rule we set in advance for using LLM labels. Its weakness is place: it named a county in only 30 of 77 cases where humans did, though it was right in 28 of those, and the county it omitted was usually the TV station's home county. Place was hard for humans too: where the LLM and a labeler disagreed on county, the LLM was right about half the time. Humans agreed on relevance but not intensity; one labeler consistently rated concern higher. A timing audit removed 104 first-pass labels that were saved too fast to have been read (97 in under 10 seconds) or contradicted their article.
+
+\textbf{Does news help?} Adding LLM-derived news features on top of HistGBM with a local correction lowered MAE from 0.61 to 0.56 (paired Wilcoxon $p=0.036$, uncorrected). We do not treat this as evidence: the gain comes from about four weeks at the February 2025 influenza peak in Louisville and Memphis; on the 36 scored weeks with news the median change is about zero ($p=0.56$); and the corpus was partly collected around known peaks, which favors news. The synthetic-injection test, which replaces real news with article-weeks of known timing (five repeats per setting), explains why: at our corpus size, perfectly timed news (every article-week on a top-decile rise) reduced MAE by 0.029 and was detected in only 3 of 5 repeats; half-right and random timing were never detected (the random arm serves as a placebo). With three times the articles, perfect timing was detected 5 of 5 times.
+
+\section{Discussion, conclusion, and future work}
+
+\textbf{Potential clinical utility.} The intended users are ED operations leaders, health departments, and regional coalitions deciding on surge staffing, elective-procedure scheduling, and advisories. They get a current-week estimate 19\% closer to the final value than the newest official number, an interval that held the final value 89\% of the time, and a rise warning. We built two interfaces for this use: a natural-language map (``where was flu rising around St.~Louis at Christmas 2025?'') and \emph{Region Ask}, where a user selects an area and an as-of date. The LLM only parses the question or writes prose citing computed findings; every number comes from the vintaged data, findings dated after the as-of date are dropped, and clusters use Getis--Ord $G_i^*$ and local Moran's $I$~\cite{ord1995local}. Because the model is weakest at sudden onsets, when decisions are most urgent, the rise warning and interval should be read with the point estimate.
+
+\textbf{Lessons learned.} Most of the work was data engineering. Sources changed underneath us: Missouri was absent until mid-2026, CDC overwrote its table weekly (we lost three releases in October before automating daily checks), NWSS silently rescaled its history, NOAA stopped publishing humidity, and Delphi retired its NSSP feed in September 2026. Snapshotting every release and making the leak check an error kept the evaluation honest. Pooling national history mattered more than model choice, and label QA should be built in from the start. Pre-registering the dev/test split kept us from overstating a non-significant 3-point gain.
+
+\textbf{Limitations.} Only four metros could be scored with real-time data, and two of our six metros (both in Missouri) are absent from scoring. The target is an area-level syndromic share, not admissions, severity, or patient outcomes, so a gain in MAE does not directly imply better care. The ablation shows which inputs matter, but not why individual boosted-tree predictions move. The news test is underpowered and its corpus is biased toward peaks, and the LLM's county attribution is incomplete. We tested only U.S.\ areas.
+
+\textbf{Future work.} Test news on a corpus three times larger, collected blind to where peaks occurred; add hospital admissions as a second target; and evaluate the interfaces with ED and public-health practitioners.
+
+\textbf{Conclusion.} Under vintage-aware evaluation, a nonlinear model trained on national ED history gives a consistent, calibrated improvement over the newest official number across nearly all U.S.\ areas. Whether local news helps at sudden onsets remains open; our power analysis says the current result is not yet evidence.
+
+\section*{AI usage}
+
+We used generative AI in three ways. (1) \textbf{As a research component:} Qwen3 8B, run locally through Ollama, labels news articles; its outputs are checked by a verbatim-quote filter and against human labels (Section 4.5). In the Region Ask interface, a local Qwen3 8B model (or optionally Anthropic's Claude) turns user questions into a fixed query schema and writes short answers that cite computed findings; it never produces numbers. (2) \textbf{For software and planning:} Anthropic's Claude helped revise the project proposal, draft the initial snapshot-store and data-pull code, and plan the data-collection timeline. AI coding assistants were used during development; all code was reviewed by the team, and the 322-test offline suite and the leak checks run on every change. (3) \textbf{For writing:} Claude drafted this report from our repository, README, and demo slides; every number was checked against the repository and our presentation materials, and the team edited the text. \textcolor{red}{[Team: confirm and add any other AI tools each member used before submitting.]}
+
+\section*{Peer review}
+
+\textcolor{red}{[Submitted by Andrew Aviado. Each member replaces this section with their own account.]}
+
+\textbf{Andrew Aviado (Data Lead).} Drafted and revised the proposal; set up the repository; built the append-only snapshot store and vintage loader; wrote the NSSP county ingestion and the CDC NSSP ingester that saves weekly vintages from data.cdc.gov; rewrote the README around the proposal; ran weekly data collection; audited labeling times in the first labeling pass; labeled the 30 double-labeled articles as the second human labeler; presented the problem, data, and workflow at all three demos.
+
+\textbf{Noah Wolk (ML Engineer).} Built most of the analysis pipeline: alignment with leak checks, the model ladder trained on national HSA history, ablations and figures, results validation, the synthetic-news power test, the pre-registered improvement search, conformal intervals and the rise warning, air-quality ingestion, the prompt-injection screen, and LLM news labeling; built the Region Ask application; wrote labeling rules and labeled 50 additional articles.
+
+\textbf{Brian Zhou (Software Engineer).} Built the browser-based hand-labeling app with a fixed labeling order and the natural-language ``ask the map'' interface (Demo II); fixed quote grounding so a mention of St.~Louis County no longer counts as St.~Louis city; completed the first labeling pass over all 168 articles; presented the model results and reliability analysis at the final demo.
+
+{\small
+\bibliographystyle{plainnat}
+\bibliography{refs}
+}
+
+\end{document}
